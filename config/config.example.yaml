@@ -1,0 +1,283 @@
+# Attack Simulation Framework Configuration
+# COPY THIS FILE TO config.yaml AND CUSTOMIZE FOR YOUR LAB
+
+# ============================================
+# SAFETY CONFIGURATION - CRITICAL
+# ============================================
+safety:
+  # Only these IP ranges will be allowed as targets
+  # MODIFY THIS TO MATCH YOUR LAB NETWORK
+  allowed_networks:
+    - "192.168.100.0/24"    # Example lab network
+    - "10.10.10.0/24"       # Another lab network
+    - "172.16.0.0/16"       # Private network range
+
+  # Networks that are explicitly BLOCKED
+  blocked_networks:
+    - "0.0.0.0/0"           # Prevent targeting internet
+    - "8.8.8.8/32"          # Block Google DNS
+    - "1.1.1.1/32"          # Block Cloudflare DNS
+
+  # Require confirmation before execution
+  require_confirmation: true
+
+  # Enable emergency stop functionality
+  enable_kill_switch: true
+
+  # Check for isolation markers (files that indicate lab environment)
+  isolation_markers:
+    - "/etc/lab_environment"
+    - "C:\\lab_marker.txt"
+    - "/opt/lab_setup_complete"
+
+  # Maximum concurrent attacks
+  max_concurrent_scenarios: 3
+
+  # Timeout for operations (seconds)
+  operation_timeout: 3600
+
+# ============================================
+# LOGGING CONFIGURATION
+# ============================================
+logging:
+  # Log level: DEBUG, INFO, WARNING, ERROR, CRITICAL
+  level: "INFO"
+
+  # Log file locations
+  log_dir: "./logs"
+
+  # Separate log files
+  attack_log: "attacks.log"
+  system_log: "system.log"
+  audit_log: "audit.log"
+
+  # Log rotation
+  max_bytes: 10485760  # 10MB
+  backup_count: 5
+
+  # Enable detailed logging
+  verbose: true
+
+  # Log format
+  format: "json"  # Options: json, syslog, cef, text
+
+  # SIEM integration
+  siem:
+    enabled: true
+    type: "syslog"  # Options: syslog, splunk, elk, qradar
+    host: "192.168.100.50"
+    port: 514
+    protocol: "udp"  # udp or tcp
+
+# ============================================
+# TARGET CONFIGURATION
+# ============================================
+targets:
+  # Default credentials for lab systems
+  default_credentials:
+    ssh:
+      username: "labuser"
+      password: "LabPassword123!"
+      key_file: "~/.ssh/lab_key"
+
+    winrm:
+      username: "Administrator"
+      password: "LabAdminPass123!"
+      domain: "LAB"
+
+  # Target groups for scenarios
+  groups:
+    windows_hosts:
+      - "192.168.100.11"
+      - "192.168.100.12"
+
+    linux_hosts:
+      - "192.168.100.21"
+      - "192.168.100.22"
+
+    domain_controllers:
+      - "192.168.100.10"
+
+    web_servers:
+      - "192.168.100.30"
+
+# ============================================
+# ATTACK CONFIGURATION
+# ============================================
+attacks:
+  # C2 Server configuration
+  c2_server:
+    host: "192.168.100.5"
+    port: 8443
+    protocol: "https"
+
+  # Reconnaissance settings
+  reconnaissance:
+    scan_rate: "medium"  # slow, medium, fast
+    stealth_mode: false
+    port_range: "1-10000"
+
+  # Exploitation settings
+  exploitation:
+    retry_attempts: 3
+    timeout: 300
+    verify_success: true
+
+  # Persistence settings
+  persistence:
+    create_backups: true
+    cleanup_after: true
+
+  # Exfiltration settings
+  exfiltration:
+    chunk_size: 1048576  # 1MB
+    encryption: true
+    compression: true
+
+# ============================================
+# WEB UI CONFIGURATION
+# ============================================
+web_ui:
+  host: "0.0.0.0"
+  port: 5000
+  debug: false
+
+  # Authentication
+  auth:
+    enabled: true
+    username: "admin"
+    password: "changeme"  # CHANGE THIS
+    session_timeout: 3600
+
+  # SSL/TLS
+  ssl:
+    enabled: false
+    cert_file: "./certs/server.crt"
+    key_file: "./certs/server.key"
+
+# ============================================
+# DATABASE CONFIGURATION
+# ============================================
+database:
+  type: "sqlite"  # sqlite, postgresql, mysql
+  path: "./data/framework.db"
+
+  # For PostgreSQL/MySQL
+  # host: "localhost"
+  # port: 5432
+  # username: "framework"
+  # password: "password"
+  # database: "attack_sim"
+
+# ============================================
+# SCENARIO CONFIGURATION
+# ============================================
+scenarios:
+  # Directory containing scenario definitions
+  scenario_dir: "./scenarios"
+
+  # Enable custom scenarios
+  allow_custom: true
+
+  # Validate scenarios before execution
+  validate: true
+
+  # Difficulty levels
+  difficulty_levels:
+    - "beginner"
+    - "intermediate"
+    - "advanced"
+    - "expert"
+
+# ============================================
+# REPORTING CONFIGURATION
+# ============================================
+reporting:
+  # Generate reports after scenario execution
+  auto_generate: true
+
+  # Report formats
+  formats:
+    - "html"
+    - "pdf"
+    - "json"
+
+  # Report directory
+  report_dir: "./reports"
+
+  # Include artifacts in reports
+  include_artifacts: true
+
+  # MITRE ATT&CK navigator integration
+  mitre_navigator:
+    enabled: true
+    layer_version: "4.5"
+
+# ============================================
+# ARTIFACT GENERATION
+# ============================================
+artifacts:
+  # Generate realistic artifacts
+  generate_artifacts: true
+
+  # Artifact types
+  types:
+    - "logs"
+    - "registry"
+    - "files"
+    - "network"
+    - "processes"
+
+  # Artifact storage
+  storage_dir: "./artifacts"
+
+  # Cleanup artifacts after scenario
+  cleanup_after: false
+
+# ============================================
+# NOTIFICATIONS
+# ============================================
+notifications:
+  # Enable notifications
+  enabled: true
+
+  # Notification channels
+  email:
+    enabled: false
+    smtp_server: "smtp.example.com"
+    smtp_port: 587
+    username: "notifications@example.com"
+    password: "password"
+    recipients:
+      - "instructor@example.com"
+
+  slack:
+    enabled: false
+    webhook_url: "https://hooks.slack.com/services/YOUR/WEBHOOK/URL"
+
+  discord:
+    enabled: false
+    webhook_url: "https://discord.com/api/webhooks/YOUR/WEBHOOK"
+
+# ============================================
+# ADVANCED SETTINGS
+# ============================================
+advanced:
+  # Enable experimental features
+  experimental_features: false
+
+  # Custom module directory
+  custom_modules_dir: "./custom_modules"
+
+  # Enable API
+  api:
+    enabled: true
+    port: 5001
+    api_key: "your-api-key-here"
+
+  # Performance tuning
+  performance:
+    worker_threads: 4
+    queue_size: 100
+    cache_enabled: true
+    cache_ttl: 3600

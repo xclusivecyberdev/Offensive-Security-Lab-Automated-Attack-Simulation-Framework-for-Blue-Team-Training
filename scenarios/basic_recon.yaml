@@ -1,0 +1,83 @@
+name: "Basic Network Reconnaissance"
+description: "Fundamental network scanning and service enumeration techniques for beginners"
+difficulty: "beginner"
+author: "Security Training Team"
+version: "1.0"
+
+mitre_attack:
+  - "T1595.002"  # Active Scanning: Vulnerability Scanning
+  - "T1046"      # Network Service Discovery
+
+targets:
+  - hostname: "web-server"
+    ip: "192.168.100.10"
+    os: "linux"
+    role: "web-server"
+
+steps:
+  - stage: "reconnaissance"
+    module: "port_scan"
+    description: "Scan target for open ports"
+    params:
+      target: "192.168.100.10"
+      ports: "1-1000"
+      scan_type: "quick"
+    timeout: 300
+    mitre_technique: "T1046"
+    continue_on_failure: false
+
+  - stage: "reconnaissance"
+    module: "service_enum"
+    description: "Enumerate services and versions"
+    params:
+      target: "192.168.100.10"
+      ports: [22, 80, 443, 3306]
+    timeout: 300
+    mitre_technique: "T1046"
+    continue_on_failure: true
+
+  - stage: "reconnaissance"
+    module: "web_enum"
+    description: "Enumerate web application"
+    params:
+      url: "http://192.168.100.10"
+    timeout: 300
+    mitre_technique: "T1595"
+    continue_on_failure: true
+
+learning_objectives:
+  - "Understand basic network reconnaissance techniques"
+  - "Identify port scanning patterns in network traffic"
+  - "Recognize service enumeration activities"
+  - "Learn to detect web application reconnaissance"
+
+expected_artifacts:
+  - "Network traffic logs showing sequential port connections"
+  - "IDS/IPS alerts for port scanning activity"
+  - "Web server access logs with enumeration attempts"
+  - "Firewall logs showing connection attempts"
+  - "SIEM correlation rules triggering on scan patterns"
+
+detection_strategies:
+  - "Monitor for rapid connection attempts across multiple ports from single source"
+  - "Alert on common scanning tool signatures (nmap, masscan)"
+  - "Detect unusual user-agent strings in web requests"
+  - "Identify sequential banner grabbing attempts"
+  - "Track failed connection attempts to closed ports"
+  - "Monitor for HTTP methods like OPTIONS, TRACE"
+
+response_recommendations:
+  - "Identify source IP and determine if legitimate security scanning"
+  - "Check if source is internal penetration testing team"
+  - "If unauthorized, block source IP at firewall"
+  - "Review scan results to identify exposed services"
+  - "Verify all exposed services are intentional and secure"
+  - "Document incident in security incident log"
+
+defensive_controls:
+  - "Implement rate limiting on firewall"
+  - "Deploy port knocking for sensitive services"
+  - "Use fail2ban or similar tools to block scanners"
+  - "Minimize exposed attack surface"
+  - "Implement network segmentation"
+  - "Deploy IDS/IPS with scanning detection rules"

@@ -1,0 +1,149 @@
+version: '3.8'
+
+# Attack Simulation Framework - Lab Environment
+# Docker Compose configuration for quick lab deployment
+
+services:
+  # Attacker/Controller Machine
+  attacker:
+    image: kalilinux/kali-rolling:latest
+    container_name: lab-attacker
+    hostname: attacker
+    networks:
+      lab_network:
+        ipv4_address: 192.168.100.5
+    volumes:
+      - ../../:/attack-sim
+      - ./shared:/shared
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    stdin_open: true
+    tty: true
+    command: /bin/bash
+
+  # Vulnerable Web Server (Linux)
+  web-server:
+    image: ubuntu:22.04
+    container_name: lab-web-server
+    hostname: web-server
+    networks:
+      lab_network:
+        ipv4_address: 192.168.100.10
+    ports:
+      - "8080:80"
+      - "2222:22"
+    volumes:
+      - ./vulnerable-app:/var/www/html
+    environment:
+      - DEBIAN_FRONTEND=noninteractive
+    command: >
+      bash -c "apt-get update &&
+               apt-get install -y apache2 php mysql-server openssh-server sudo &&
+               echo 'root:LabPassword123!' | chpasswd &&
+               useradd -m -s /bin/bash labuser &&
+               echo 'labuser:LabPassword123!' | chpasswd &&
+               echo 'labuser ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/labuser &&
+               service ssh start &&
+               service apache2 start &&
+               service mysql start &&
+               touch /etc/lab_environment &&
+               tail -f /dev/null"
+
+  # Internal Workstation (Linux)
+  workstation-linux:
+    image: ubuntu:22.04
+    container_name: lab-workstation-linux
+    hostname: workstation-linux
+    networks:
+      lab_network:
+        ipv4_address: 192.168.100.11
+    environment:
+      - DEBIAN_FRONTEND=noninteractive
+    command: >
+      bash -c "apt-get update &&
+               apt-get install -y openssh-server sudo vim curl &&
+               echo 'root:LabPassword123!' | chpasswd &&
+               useradd -m -s /bin/bash testuser &&
+               echo 'testuser:TestPass123!' | chpasswd &&
+               service ssh start &&
+               touch /etc/lab_environment &&
+               tail -f /dev/null"
+
+  # File Server (Linux with Samba)
+  file-server:
+    image: ubuntu:22.04
+    container_name: lab-file-server
+    hostname: file-server
+    networks:
+      lab_network:
+        ipv4_address: 192.168.100.12
+    volumes:
+      - ./files:/shared-files
+    environment:
+      - DEBIAN_FRONTEND=noninteractive
+    command: >
+      bash -c "apt-get update &&
+               apt-get install -y samba openssh-server &&
+               echo 'root:LabPassword123!' | chpasswd &&
+               mkdir -p /shared-files &&
+               echo 'Confidential Data' > /shared-files/secret.txt &&
+               service ssh start &&
+               service smbd start &&
+               touch /etc/lab_environment &&
+               tail -f /dev/null"
+
+  # Database Server
+  database-server:
+    image: mysql:8.0
+    container_name: lab-database
+    hostname: database-server
+    networks:
+      lab_network:
+        ipv4_address: 192.168.100.13
+    environment:
+      - MYSQL_ROOT_PASSWORD=RootPassword123!
+      - MYSQL_DATABASE=webapp
+      - MYSQL_USER=webuser
+      - MYSQL_PASSWORD=WebPass123!
+    volumes:
+      - db-data:/var/lib/mysql
+
+  # SIEM / Log Collector
+  siem:
+    image: ubuntu:22.04
+    container_name: lab-siem
+    hostname: siem
+    networks:
+      lab_network:
+        ipv4_address: 192.168.100.50
+    ports:
+      - "514:514/udp"  # Syslog
+      - "5601:5601"    # Kibana (if using ELK)
+    environment:
+      - DEBIAN_FRONTEND=noninteractive
+    command: >
+      bash -c "apt-get update &&
+               apt-get install -y rsyslog &&
+               service rsyslog start &&
+               tail -f /var/log/syslog"
+
+networks:
+  lab_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 192.168.100.0/24
+
+volumes:
+  db-data:
+  shared-files:
+
+# Usage Instructions:
+# 1. docker-compose up -d
+# 2. docker exec -it lab-attacker /bin/bash
+# 3. cd /attack-sim && python framework/core/engine.py --list
+# 4. python framework/core/engine.py --scenario scenarios/basic_recon.yaml
+#
+# To stop: docker-compose down
+# To destroy: docker-compose down -v

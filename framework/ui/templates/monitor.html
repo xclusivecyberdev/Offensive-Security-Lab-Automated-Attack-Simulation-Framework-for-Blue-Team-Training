@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Monitor - Attack Simulation Framework{% endblock %}
+{% block content %}
+<div class="card">
+    <h2>📡 Active Executions</h2>
+    <div id="executions-list">
+        <p style="text-align: center; color: #666;">Loading...</p>
+    </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+function loadExecutions() {
+    fetch('/api/executions')
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                const container = document.getElementById('executions-list');
+                if (data.executions.length === 0) {
+                    container.innerHTML = '<p style="text-align: center; color: #666;">No active executions</p>';
+                } else {
+                    container.innerHTML = data.executions.map(exec => `
+                        <div style="background: #212121; padding: 15px; margin-bottom: 10px; border-radius: 5px;">
+                            <h3>${exec.scenario}</h3>
+                            <p>Status: <span class="status-${exec.status}">${exec.status}</span></p>
+                            <p>Progress: ${exec.progress.progress_percentage.toFixed(1)}%</p>
+                            <progress value="${exec.progress.progress_percentage}" max="100" style="width: 100%;"></progress>
+                        </div>
+                    `).join('');
+                }
+            }
+        });
+}
+loadExecutions();
+setInterval(loadExecutions, 5000);
+</script>
+{% endblock %}

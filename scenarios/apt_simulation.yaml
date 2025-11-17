@@ -1,0 +1,351 @@
+name: "Advanced Persistent Threat (APT) Simulation"
+description: "Full-spectrum APT simulation including reconnaissance, multi-stage compromise, persistence, lateral movement, and data exfiltration over extended period"
+difficulty: "expert"
+author: "Security Training Team"
+version: "1.0"
+
+mitre_attack:
+  - "T1595"      # Active Scanning
+  - "T1590"      # Gather Victim Network Information
+  - "T1566.001"  # Phishing: Spearphishing Attachment
+  - "T1059.001"  # PowerShell
+  - "T1548"      # Abuse Elevation Control Mechanism
+  - "T1003"      # OS Credential Dumping
+  - "T1550.002"  # Pass the Hash
+  - "T1021"      # Remote Services
+  - "T1547.001"  # Registry Run Keys
+  - "T1053.005"  # Scheduled Task
+  - "T1543.003"  # Windows Service
+  - "T1114"      # Email Collection
+  - "T1113"      # Screen Capture
+  - "T1567"      # Exfiltration Over Web Service
+  - "T1070"      # Indicator Removal
+
+targets:
+  - hostname: "DMZ-WEB"
+    ip: "192.168.100.10"
+    os: "linux"
+    role: "dmz-web-server"
+
+  - hostname: "DC01"
+    ip: "192.168.100.20"
+    os: "windows"
+    role: "domain-controller"
+
+  - hostname: "EXEC-WS01"
+    ip: "192.168.100.30"
+    os: "windows"
+    role: "executive-workstation"
+
+  - hostname: "FILE-SRV"
+    ip: "192.168.100.40"
+    os: "windows"
+    role: "file-server"
+
+steps:
+  # Phase 1: Reconnaissance
+  - stage: "reconnaissance"
+    module: "port_scan"
+    description: "Passive network reconnaissance of DMZ"
+    params:
+      target: "192.168.100.10"
+      ports: "1-65535"
+      scan_type: "stealth"
+    timeout: 600
+    mitre_technique: "T1595.002"
+
+  - stage: "reconnaissance"
+    module: "service_enum"
+    description: "Service version detection and vulnerability identification"
+    params:
+      target: "192.168.100.10"
+      ports: [22, 80, 443, 3306, 8080]
+    timeout: 300
+    mitre_technique: "T1046"
+
+  - stage: "reconnaissance"
+    module: "vuln_scan"
+    description: "Automated vulnerability scanning"
+    params:
+      target: "192.168.100.10"
+      intensity: "normal"
+    timeout: 900
+    mitre_technique: "T1595.002"
+
+  - stage: "reconnaissance"
+    module: "web_enum"
+    description: "Web application enumeration and technology fingerprinting"
+    params:
+      url: "http://192.168.100.10"
+    timeout: 300
+    mitre_technique: "T1595"
+
+  # Phase 2: Initial Compromise
+  - stage: "initial_access"
+    module: "web_exploit"
+    description: "Exploit vulnerable web application component"
+    params:
+      url: "http://192.168.100.10/admin"
+      exploit_type: "rce"
+      payload: "python reverse shell"
+    timeout: 300
+    mitre_technique: "T1190"
+
+  - stage: "initial_access"
+    module: "reverse_shell"
+    description: "Establish C2 channel from DMZ web server"
+    params:
+      target: "192.168.100.10"
+      c2_server: "192.168.100.5"
+      port: 443
+      method: "python"
+    timeout: 300
+    mitre_technique: "T1071.001"
+
+  # Phase 3: Establish Foothold
+  - stage: "privilege_escalation"
+    module: "kernel_exploit"
+    description: "Escalate to root on web server"
+    params:
+      target: "192.168.100.10"
+      exploit: "DirtyCOW"
+    timeout: 300
+    mitre_technique: "T1068"
+
+  - stage: "persistence"
+    module: "cron_job"
+    description: "Establish persistence via cron job"
+    params:
+      target: "192.168.100.10"
+      schedule: "*/15 * * * *"
+      command: "/var/www/.update.sh"
+    timeout: 300
+    mitre_technique: "T1053.003"
+
+  # Phase 4: Internal Reconnaissance
+  - stage: "reconnaissance"
+    module: "port_scan"
+    description: "Internal network scanning from DMZ"
+    params:
+      target: "192.168.100.0/24"
+      ports: "1-1000"
+      scan_type: "quick"
+    timeout: 600
+    mitre_technique: "T1046"
+
+  # Phase 5: Credential Access
+  - stage: "exfiltration"
+    module: "credential_dump"
+    description: "Extract credentials from web server"
+    params:
+      target: "192.168.100.10"
+      method: "mimipenguin"
+      os: "linux"
+    timeout: 300
+    mitre_technique: "T1003.008"
+
+  - stage: "initial_access"
+    module: "credential_spray"
+    description: "Use found credentials to spray internal network"
+    params:
+      target: "192.168.100.20"
+      usernames: ["admin", "administrator", "sysadmin"]
+      password: "recovered_password"
+      protocol: "ssh"
+    timeout: 300
+    mitre_technique: "T1110.003"
+
+  # Phase 6: Lateral Movement
+  - stage: "lateral_movement"
+    module: "ssh_lateral"
+    description: "Move laterally to internal Windows workstation via SSH tunnel"
+    params:
+      source: "192.168.100.10"
+      target: "192.168.100.30"
+      username: "admin"
+      method: "password"
+    timeout: 300
+    mitre_technique: "T1021.004"
+
+  - stage: "exfiltration"
+    module: "credential_dump"
+    description: "Dump credentials from executive workstation"
+    params:
+      target: "192.168.100.30"
+      method: "mimikatz"
+      os: "windows"
+    timeout: 300
+    mitre_technique: "T1003.001"
+
+  - stage: "lateral_movement"
+    module: "pass_the_hash"
+    description: "Use domain admin credentials to access domain controller"
+    params:
+      source: "192.168.100.30"
+      target: "192.168.100.20"
+      username: "DOMAIN\\Administrator"
+      hash: "aad3b435b51404eeaad3b435b51404ee:31d6cfe0d16ae931b73c59d7e0c089c0"
+    timeout: 300
+    mitre_technique: "T1550.002"
+
+  # Phase 7: Establish Widespread Persistence
+  - stage: "persistence"
+    module: "registry_run"
+    description: "Registry persistence on executive workstation"
+    params:
+      target: "192.168.100.30"
+      key_name: "OneDriveSync"
+      payload_path: "C:\\ProgramData\\OneDrive\\sync.exe"
+    timeout: 300
+    mitre_technique: "T1547.001"
+
+  - stage: "persistence"
+    module: "scheduled_task"
+    description: "Scheduled task on domain controller"
+    params:
+      target: "192.168.100.20"
+      task_name: "MicrosoftEdgeUpdate"
+      command: "C:\\Windows\\System32\\edgeupdate.exe"
+      trigger: "AtLogon"
+    timeout: 300
+    mitre_technique: "T1053.005"
+
+  - stage: "persistence"
+    module: "service_create"
+    description: "Windows service on file server"
+    params:
+      target: "192.168.100.40"
+      service_name: "WindowsSearchIndexer"
+      binary_path: "C:\\Windows\\System32\\searchindexer.exe"
+    timeout: 300
+    mitre_technique: "T1543.003"
+
+  # Phase 8: Data Collection
+  - stage: "exfiltration"
+    module: "screenshot"
+    description: "Capture screenshots from executive workstation"
+    params:
+      target: "192.168.100.30"
+      count: 10
+    timeout: 300
+    mitre_technique: "T1113"
+
+  - stage: "exfiltration"
+    module: "data_theft"
+    description: "Collect sensitive documents from file server"
+    params:
+      target: "192.168.100.40"
+      files: "*.docx,*.xlsx,*.pdf,*.pst"
+      c2_server: "192.168.100.5"
+      method: "https"
+    timeout: 1200
+    mitre_technique: "T1567.002"
+
+  # Phase 9: Exfiltration
+  - stage: "exfiltration"
+    module: "data_theft"
+    description: "Stage and exfiltrate collected data"
+    params:
+      target: "192.168.100.5"
+      files: "*"
+      c2_server: "192.168.100.5"
+      method: "https"
+    timeout: 1800
+    mitre_technique: "T1041"
+
+  # Phase 10: Anti-Forensics
+  - stage: "cleanup"
+    module: "log_clear"
+    description: "Clear Windows event logs on workstation"
+    params:
+      target: "192.168.100.30"
+      log_types: ["Security", "System", "Application", "PowerShell"]
+      os: "windows"
+    timeout: 300
+    mitre_technique: "T1070.001"
+
+  - stage: "cleanup"
+    module: "log_clear"
+    description: "Clear Linux logs on DMZ server"
+    params:
+      target: "192.168.100.10"
+      log_types: ["auth.log", "syslog", "apache2/access.log"]
+      os: "linux"
+    timeout: 300
+    mitre_technique: "T1070.002"
+
+  - stage: "cleanup"
+    module: "artifact_remove"
+    description: "Remove attack tools and artifacts"
+    params:
+      target: "192.168.100.10"
+      files:
+        - "/tmp/exploit"
+        - "/var/www/.update.sh"
+        - "/tmp/.c2"
+    timeout: 300
+    mitre_technique: "T1070.004"
+
+learning_objectives:
+  - "Understand multi-phase APT attack methodology"
+  - "Recognize advanced reconnaissance techniques"
+  - "Identify complex lateral movement patterns"
+  - "Understand persistence across multiple systems"
+  - "Detect long-term data collection activities"
+  - "Learn to identify anti-forensic techniques"
+  - "Understand complete attack lifecycle from initial access to cleanup"
+
+expected_artifacts:
+  - "Initial web server compromise logs"
+  - "Outbound C2 connections on port 443"
+  - "Kernel exploit indicators in system logs"
+  - "Crontab modifications"
+  - "Internal network scan traffic"
+  - "Multiple authentication events across systems"
+  - "LSASS memory access events"
+  - "Pass-the-hash authentication patterns"
+  - "New registry run keys, scheduled tasks, and services"
+  - "Screenshot captures in temp directories"
+  - "Large file transfers to external IPs"
+  - "Event log clearing events"
+  - "File deletion with anti-forensic characteristics"
+
+detection_strategies:
+  - "Implement network segmentation monitoring (DMZ to internal)"
+  - "Monitor for long-duration C2 beaconing patterns"
+  - "Detect privilege escalation via kernel exploits"
+  - "Alert on internal network scanning from DMZ"
+  - "Monitor for credential dumping tools and techniques"
+  - "Detect lateral movement via administrative protocols"
+  - "Alert on new persistence mechanisms across multiple systems"
+  - "Monitor for abnormal screen capture activity"
+  - "Baseline and alert on abnormal data staging and exfiltration"
+  - "Detect log tampering and clearing activities"
+  - "Implement deception technology to detect reconnaissance"
+
+response_recommendations:
+  - "Activate incident response team immediately"
+  - "Isolate all compromised systems from network"
+  - "Preserve forensic evidence before remediation"
+  - "Perform comprehensive threat hunt across entire network"
+  - "Reset all domain credentials and Kerberos keys"
+  - "Rebuild all compromised systems from trusted media"
+  - "Review all network segments for additional compromises"
+  - "Conduct full Active Directory security audit"
+  - "Implement enhanced monitoring for persistence mechanisms"
+  - "Engage external incident response if needed"
+  - "Perform lessons learned and security posture review"
+
+defensive_controls:
+  - "Implement defense-in-depth architecture"
+  - "Deploy EDR on all endpoints"
+  - "Implement network segmentation and micro-segmentation"
+  - "Deploy deception technology throughout network"
+  - "Enable Advanced Threat Protection solutions"
+  - "Implement privileged access management (PAM)"
+  - "Deploy SIEM with advanced correlation rules"
+  - "Implement application whitelisting"
+  - "Regular threat hunting exercises"
+  - "Security awareness training for phishing"
+  - "Implement zero-trust architecture"
+  - "Regular security assessments and penetration testing"

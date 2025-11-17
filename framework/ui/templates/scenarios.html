@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}Scenarios - Attack Simulation Framework{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>🎯 Attack Scenarios</h2>
+    <p>Select and execute pre-built attack scenarios for blue team training</p>
+</div>
+
+<div class="card">
+    <div id="scenarios-container">
+        <p style="text-align: center; color: #666;">Loading scenarios...</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Load and display scenarios
+fetch('/api/scenarios')
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            displayScenarios(data.scenarios);
+        } else {
+            document.getElementById('scenarios-container').innerHTML =
+                '<p style="color: #f44336;">Error loading scenarios: ' + data.error + '</p>';
+        }
+    });
+
+function displayScenarios(scenarios) {
+    const container = document.getElementById('scenarios-container');
+
+    if (scenarios.length === 0) {
+        container.innerHTML = '<p style="text-align: center; color: #666;">No scenarios available</p>';
+        return;
+    }
+
+    container.innerHTML = scenarios.map(scenario => `
+        <div style="background: #212121; padding: 20px; margin-bottom: 15px; border-radius: 5px; border-left: 4px solid #00acc1;">
+            <h3 style="color: #00acc1; margin-bottom: 10px;">${scenario.name}</h3>
+            <p>${scenario.description || 'No description'}</p>
+            <p style="margin-top: 10px;">
+                <span class="mitre-badge">Difficulty: ${scenario.difficulty || 'N/A'}</span>
+                ${scenario.mitre_techniques ? scenario.mitre_techniques.map(t =>
+                    `<span class="mitre-badge">${t}</span>`
+                ).join(' ') : ''}
+            </p>
+            <div style="margin-top: 15px;">
+                <button class="btn" onclick="executeScenario('${scenario.file}', false)">
+                    Execute
+                </button>
+                <button class="btn btn-success" onclick="executeScenario('${scenario.file}', true)" style="margin-left: 10px;">
+                    Dry Run
+                </button>
+                <button class="btn" onclick="viewDetails('${scenario.file}')" style="margin-left: 10px;">
+                    Details
+                </button>
+            </div>
+        </div>
+    `).join('');
+}
+
+function executeScenario(scenarioFile, dryRun) {
+    if (!confirm('Execute this attack scenario?')) {
+        return;
+    }
+
+    fetch('/api/execute', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            scenario: scenarioFile,
+            dry_run: dryRun
+        })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            alert('Scenario execution started!\nExecution ID: ' + data.execution_id);
+            window.location.href = '/monitor';
+        } else {
+            alert('Execution failed: ' + data.error);
+        }
+    });
+}
+
+function viewDetails(scenarioFile) {
+    window.open('/api/scenario/' + encodeURIComponent(scenarioFile), '_blank');
+}
+</script>
+{% endblock %}

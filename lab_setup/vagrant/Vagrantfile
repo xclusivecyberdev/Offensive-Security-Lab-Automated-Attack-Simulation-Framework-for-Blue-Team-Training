@@ -1,0 +1,177 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+
+# Attack Simulation Framework - Vagrant Lab Configuration
+# Creates a multi-VM lab environment for attack simulation training
+
+Vagrant.configure("2") do |config|
+
+  # Global VM settings
+  config.vm.box_check_update = false
+
+  # Attacker/Controller Machine (Kali Linux)
+  config.vm.define "attacker" do |attacker|
+    attacker.vm.box = "kalilinux/rolling"
+    attacker.vm.hostname = "attacker"
+    attacker.vm.network "private_network", ip: "192.168.100.5"
+
+    attacker.vm.provider "virtualbox" do |vb|
+      vb.name = "Lab-Attacker"
+      vb.memory = "2048"
+      vb.cpus = 2
+    end
+
+    attacker.vm.provision "shell", inline: <<-SHELL
+      apt-get update
+      apt-get install -y python3 python3-pip nmap
+      echo "192.168.100.5 attacker" >> /etc/hosts
+    SHELL
+  end
+
+  # Web Server (Ubuntu)
+  config.vm.define "web-server" do |web|
+    web.vm.box = "ubuntu/jammy64"
+    web.vm.hostname = "web-server"
+    web.vm.network "private_network", ip: "192.168.100.10"
+    web.vm.network "forwarded_port", guest: 80, host: 8080
+    web.vm.network "forwarded_port", guest: 22, host: 2222
+
+    web.vm.provider "virtualbox" do |vb|
+      vb.name = "Lab-WebServer"
+      vb.memory = "1024"
+      vb.cpus = 1
+    end
+
+    web.vm.provision "shell", inline: <<-SHELL
+      apt-get update
+      apt-get install -y apache2 php mysql-server openssh-server
+
+      # Create vulnerable user
+      useradd -m -s /bin/bash labuser
+      echo 'labuser:LabPassword123!' | chpasswd
+      echo 'labuser ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/labuser
+
+      # Create lab marker
+      touch /etc/lab_environment
+
+      # Configure SSH
+      sed -i 's/#PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config
+      systemctl restart ssh
+
+      # Start services
+      systemctl enable apache2
+      systemctl start apache2
+    SHELL
+  end
+
+  # Windows Server (Domain Controller) - Requires Windows box
+  config.vm.define "dc01", autostart: false do |dc|
+    dc.vm.box = "StefanScherer/windows_2019"
+    dc.vm.hostname = "DC01"
+    dc.vm.network "private_network", ip: "192.168.100.20"
+
+    dc.vm.provider "virtualbox" do |vb|
+      vb.name = "Lab-DC01"
+      vb.memory = "2048"
+      vb.cpus = 2
+    end
+
+    dc.vm.provision "shell", inline: <<-SHELL
+      # Create lab marker
+      echo "Lab Environment" > C:\\lab_marker.txt
+
+      # Enable WinRM
+      Enable-PSRemoting -Force
+      Set-Item WSMan:\\localhost\\Client\\TrustedHosts -Value "*" -Force
+
+      # Create test users
+      net user testuser TestPass123! /add
+      net user administrator LabAdminPass123!
+    SHELL
+  end
+
+  # Windows Workstation
+  config.vm.define "workstation", autostart: false do |ws|
+    ws.vm.box = "StefanScherer/windows_10"
+    ws.vm.hostname = "WORKSTATION01"
+    ws.vm.network "private_network", ip: "192.168.100.30"
+
+    ws.vm.provider "virtualbox" do |vb|
+      vb.name = "Lab-Workstation01"
+      vb.memory = "2048"
+      vb.cpus = 2
+    end
+
+    ws.vm.provision "shell", inline: <<-SHELL
+      echo "Lab Environment" > C:\\lab_marker.txt
+      Enable-PSRemoting -Force
+    SHELL
+  end
+
+  # File Server (Linux with Samba)
+  config.vm.define "file-server" do |file|
+    file.vm.box = "ubuntu/jammy64"
+    file.vm.hostname = "file-server"
+    file.vm.network "private_network", ip: "192.168.100.40"
+
+    file.vm.provider "virtualbox" do |vb|
+      vb.name = "Lab-FileServer"
+      vb.memory = "1024"
+      vb.cpus = 1
+    end
+
+    file.vm.provision "shell", inline: <<-SHELL
+      apt-get update
+      apt-get install -y samba openssh-server
+
+      # Create shared directory
+      mkdir -p /shared
+      echo "Confidential Data" > /shared/secret.txt
+
+      # Create users
+      useradd -m -s /bin/bash fileuser
+      echo 'fileuser:FilePass123!' | chpasswd
+
+      touch /etc/lab_environment
+    SHELL
+  end
+
+  # SIEM / Log Collector
+  config.vm.define "siem" do |siem|
+    siem.vm.box = "ubuntu/jammy64"
+    siem.vm.hostname = "siem"
+    siem.vm.network "private_network", ip: "192.168.100.50"
+    siem.vm.network "forwarded_port", guest: 514, host: 5514
+
+    siem.vm.provider "virtualbox" do |vb|
+      vb.name = "Lab-SIEM"
+      vb.memory = "2048"
+      vb.cpus = 2
+    end
+
+    siem.vm.provision "shell", inline: <<-SHELL
+      apt-get update
+      apt-get install -y rsyslog
+
+      # Configure rsyslog to accept remote logs
+      echo '$ModLoad imudp' >> /etc/rsyslog.conf
+      echo '$UDPServerRun 514' >> /etc/rsyslog.conf
+      systemctl restart rsyslog
+
+      touch /etc/lab_environment
+    SHELL
+  end
+
+end
+
+# Usage Instructions:
+# 1. Install VirtualBox and Vagrant
+# 2. vagrant up attacker web-server file-server siem
+# 3. vagrant ssh attacker
+# 4. cd /vagrant && python framework/core/engine.py --list
+#
+# To access specific VM: vagrant ssh <vm-name>
+# To stop all VMs: vagrant halt
+# To destroy all VMs: vagrant destroy -f
+#
+# Note: Windows VMs require appropriate Vagrant boxes and may need licensing

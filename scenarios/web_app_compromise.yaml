@@ -1,0 +1,153 @@
+name: "Web Application Compromise Chain"
+description: "Complete attack chain from web exploitation to data exfiltration"
+difficulty: "intermediate"
+author: "Security Training Team"
+version: "1.0"
+
+mitre_attack:
+  - "T1595.002"  # Active Scanning
+  - "T1190"      # Exploit Public-Facing Application
+  - "T1059.004"  # Command and Scripting Interpreter: Unix Shell
+  - "T1548"      # Abuse Elevation Control Mechanism
+  - "T1053.003"  # Scheduled Task/Job: Cron
+  - "T1567"      # Exfiltration Over Web Service
+
+targets:
+  - hostname: "web-server"
+    ip: "192.168.100.10"
+    os: "linux"
+    role: "web-server"
+
+steps:
+  - stage: "reconnaissance"
+    module: "port_scan"
+    description: "Initial port scan of web server"
+    params:
+      target: "192.168.100.10"
+      ports: "1-10000"
+      scan_type: "quick"
+    timeout: 300
+    mitre_technique: "T1046"
+
+  - stage: "reconnaissance"
+    module: "web_enum"
+    description: "Web application enumeration and fingerprinting"
+    params:
+      url: "http://192.168.100.10"
+    timeout: 300
+    mitre_technique: "T1595"
+
+  - stage: "initial_access"
+    module: "sql_injection"
+    description: "Exploit SQL injection vulnerability in login form"
+    params:
+      url: "http://192.168.100.10/login.php"
+      payload: "admin' OR '1'='1' --"
+      parameter: "username"
+    timeout: 300
+    mitre_technique: "T1190"
+
+  - stage: "initial_access"
+    module: "reverse_shell"
+    description: "Deploy reverse shell for remote access"
+    params:
+      target: "192.168.100.10"
+      c2_server: "192.168.100.5"
+      port: 4444
+      method: "bash"
+    timeout: 300
+    mitre_technique: "T1059.004"
+
+  - stage: "privilege_escalation"
+    module: "sudo_exploit"
+    description: "Exploit sudo misconfiguration for privilege escalation"
+    params:
+      target: "192.168.100.10"
+      method: "sudo_nopasswd"
+    timeout: 300
+    mitre_technique: "T1548.003"
+
+  - stage: "persistence"
+    module: "cron_job"
+    description: "Create cron job for persistence"
+    params:
+      target: "192.168.100.10"
+      schedule: "*/10 * * * *"
+      command: "/tmp/backdoor.sh"
+    timeout: 300
+    mitre_technique: "T1053.003"
+
+  - stage: "exfiltration"
+    module: "data_theft"
+    description: "Exfiltrate sensitive documents"
+    params:
+      target: "192.168.100.10"
+      files: "*.pdf,*.doc,*.xls"
+      c2_server: "192.168.100.5"
+      method: "http"
+    timeout: 600
+    mitre_technique: "T1567"
+
+  - stage: "cleanup"
+    module: "log_clear"
+    description: "Clear system logs to hide tracks"
+    params:
+      target: "192.168.100.10"
+      log_types: ["auth.log", "syslog"]
+      os: "linux"
+    timeout: 300
+    mitre_technique: "T1070.002"
+
+learning_objectives:
+  - "Understand complete web application attack chain"
+  - "Recognize SQL injection patterns and exploitation"
+  - "Identify reverse shell connections and C2 communication"
+  - "Detect privilege escalation attempts"
+  - "Understand persistence mechanisms on Linux systems"
+  - "Recognize data exfiltration patterns"
+  - "Identify log tampering and anti-forensic techniques"
+
+expected_artifacts:
+  - "Web application logs with SQL injection payloads"
+  - "Outbound connection to C2 server on port 4444"
+  - "Suspicious bash processes spawned from web server"
+  - "Sudo command execution in auth logs"
+  - "New crontab entries for www-data user"
+  - "Large HTTP POST requests to external IP"
+  - "Evidence of log file modifications or clearing"
+  - "File system artifacts: backdoor scripts, downloaded files"
+
+detection_strategies:
+  - "Web Application Firewall (WAF) rules for SQL injection"
+  - "Monitor for SQL error messages in web responses"
+  - "Alert on outbound connections from web server to non-standard ports"
+  - "Detect processes spawned by web server user (www-data, nginx, apache)"
+  - "Monitor for unauthorized sudo command executions"
+  - "Alert on crontab modifications by service accounts"
+  - "Baseline normal data transfer volumes and alert on anomalies"
+  - "Detect log file size decreases or modification timestamp changes"
+  - "Monitor for file integrity changes in web directories"
+
+response_recommendations:
+  - "Immediately isolate affected web server from network"
+  - "Kill any suspicious processes and active connections"
+  - "Review web server logs for initial compromise vector"
+  - "Check for additional compromised systems via lateral movement"
+  - "Restore web server from known-good backup"
+  - "Patch SQL injection vulnerability before restoration"
+  - "Reset all passwords for accounts on affected system"
+  - "Review and remove any unauthorized cron jobs, services, or users"
+  - "Perform forensic analysis on exfiltrated data"
+  - "Notify affected parties if sensitive data was accessed"
+
+defensive_controls:
+  - "Deploy Web Application Firewall with OWASP Top 10 rules"
+  - "Implement prepared statements/parameterized queries"
+  - "Apply principle of least privilege to web server user"
+  - "Use egress filtering to block unauthorized outbound connections"
+  - "Implement file integrity monitoring (FIM)"
+  - "Deploy centralized logging with tamper-evident storage"
+  - "Segment web servers in DMZ with strict firewall rules"
+  - "Implement application-level input validation"
+  - "Use security headers (CSP, X-Frame-Options, etc.)"
+  - "Regular security testing and code reviews"
